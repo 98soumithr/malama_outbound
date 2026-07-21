@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kayla — Outbound Voice Agent Demo</title>
+<meta name="description" content="An outbound voice agent that reminds patients of appointments, handles reschedules and cancellations, and hands a structured outcome to the back office.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1a1614;
+  --ink-soft:#5c534d;
+  --ink-faint:#948a83;
+  --paper:#faf7f2;
+  --paper-2:#f2ece3;
+  --line:#e2d9cc;
+  --accent:#0f6b5c;
+  --accent-soft:#e6f0ed;
+  --warn:#a8501e;
+  --live:#c2410c;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:Inter,system-ui,sans-serif;
+  background:var(--paper);
+  color:var(--ink);
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:940px;margin:0 auto;padding:0 28px}
+
+header{padding:72px 0 40px;border-bottom:1px solid var(--line)}
+.eyebrow{
+  font-family:'JetBrains Mono',monospace;
+  font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--accent);margin-bottom:20px;
+}
+h1{
+  font-family:'Instrument Serif',Georgia,serif;
+  font-size:clamp(42px,6.5vw,68px);
+  line-height:1.02;font-weight:400;letter-spacing:-.02em;
+  margin-bottom:18px;
+}
+h1 em{font-style:italic;color:var(--accent)}
+.lede{font-size:18px;color:var(--ink-soft);max-width:600px}
+.meta{
+  display:flex;gap:28px;flex-wrap:wrap;margin-top:32px;
+  font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--ink-faint);
+}
+.meta b{color:var(--ink);font-weight:500}
+
+.panel{
+  background:#fff;border:1px solid var(--line);border-radius:14px;
+  margin:44px 0;overflow:hidden;
+  box-shadow:0 1px 2px rgba(26,22,20,.04),0 8px 28px -12px rgba(26,22,20,.10);
+}
+.panel-head{
+  padding:22px 28px;border-bottom:1px solid var(--line);
+  display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;
+  background:var(--paper-2);
+}
+.panel-head h2{font-family:'Instrument Serif',serif;font-size:24px;font-weight:400}
+.status{
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  letter-spacing:.08em;text-transform:uppercase;
+  display:flex;align-items:center;gap:8px;color:var(--ink-faint);
+}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ink-faint);flex:none}
+.status.live{color:var(--live)}
+.status.live .dot{background:var(--live);animation:pulse 1.4s ease-in-out infinite}
+.status.connecting{color:var(--warn)}
+.status.connecting .dot{background:var(--warn);animation:pulse .7s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.82)}}
+
+.panel-body{padding:28px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:680px){.grid{grid-template-columns:1fr}}
+label{
+  display:block;font-family:'JetBrains Mono',monospace;
+  font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-faint);margin-bottom:6px;
+}
+input{
+  width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:8px;
+  font-family:Inter,sans-serif;font-size:14px;color:var(--ink);background:var(--paper);
+  transition:border-color .15s,background .15s;
+}
+input:focus{outline:none;border-color:var(--accent);background:#fff}
+.field{margin-bottom:16px}
+
+details.creds{margin-bottom:22px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+details.creds summary{
+  padding:13px 16px;cursor:pointer;background:var(--paper-2);
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);
+  list-style:none;display:flex;justify-content:space-between;align-items:center;
+}
+details.creds summary::-webkit-details-marker{display:none}
+details.creds summary::after{content:'+';font-size:15px}
+details.creds[open] summary::after{content:'\2212'}
+.creds-body{padding:18px 16px 6px}
+.saved{color:var(--accent);text-transform:none;letter-spacing:0;font-size:11px}
+
+.actions{display:flex;gap:12px;align-items:center;margin-top:24px;flex-wrap:wrap}
+button{
+  font-family:Inter,sans-serif;font-size:14px;font-weight:500;
+  padding:12px 26px;border-radius:9px;border:1px solid transparent;
+  cursor:pointer;transition:all .15s;
+}
+.btn-go{background:var(--accent);color:#fff}
+.btn-go:hover:not(:disabled){background:#0c584c}
+.btn-go:disabled{background:var(--line);color:var(--ink-faint);cursor:not-allowed}
+.btn-stop{background:#fff;color:var(--live);border-color:var(--live)}
+.btn-stop:hover{background:#fef2ec}
+.hint{font-size:13px;color:var(--ink-faint)}
+.hint.err{color:var(--live)}
+
+.transcript{
+  margin-top:24px;border-top:1px solid var(--line);padding-top:22px;
+  max-height:340px;overflow-y:auto;display:none;
+}
+.transcript.on{display:block}
+.turn{margin-bottom:15px;display:flex;gap:12px}
+.who{
+  font-family:'JetBrains Mono',monospace;font-size:10px;
+  letter-spacing:.08em;text-transform:uppercase;
+  flex:none;width:56px;padding-top:3px;
+}
+.turn.agent .who{color:var(--accent)}
+.turn.user .who{color:var(--ink-faint)}
+.said{font-size:15px;color:var(--ink)}
+.turn.user .said{color:var(--ink-soft)}
+
+section{padding:52px 0;border-top:1px solid var(--line)}
+h2.sec{font-family:'Instrument Serif',serif;font-size:32px;font-weight:400;margin-bottom:8px}
+.sec-sub{color:var(--ink-soft);margin-bottom:28px;max-width:620px}
+h3{font-size:15px;font-weight:600;margin:26px 0 8px}
+
+.flow{
+  font-family:'JetBrains Mono',monospace;font-size:12.5px;line-height:1.85;
+  background:#fff;border:1px solid var(--line);border-radius:12px;
+  padding:24px;overflow-x:auto;white-space:pre;color:var(--ink-soft);
+}
+.flow b{color:var(--accent);font-weight:500}
+.flow i{color:var(--ink-faint);font-style:normal}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:24px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px}
+.card .n{
+  font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;
+  color:var(--accent);margin-bottom:10px;
+}
+.card h4{font-size:15px;font-weight:600;margin-bottom:7px}
+.card p{font-size:14px;color:var(--ink-soft)}
+
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin-top:18px;font-size:14px}
+th{
+  text-align:left;font-family:'JetBrains Mono',monospace;font-size:10px;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);
+  padding:9px 12px 9px 0;border-bottom:1px solid var(--line);font-weight:400;
+}
+td{padding:11px 12px 11px 0;border-bottom:1px solid var(--paper-2);vertical-align:top;color:var(--ink-soft)}
+td:first-child{color:var(--ink);font-weight:500;white-space:nowrap}
+
+.note{
+  background:var(--accent-soft);border-left:2px solid var(--accent);
+  padding:16px 20px;border-radius:0 8px 8px 0;margin:22px 0;font-size:14px;
+}
+.note b{color:var(--accent)}
+.warn{background:#fdf2ea;border-left-color:var(--warn)}
+.warn b{color:var(--warn)}
+
+ol.steps{list-style:none;counter-reset:s;margin-top:20px}
+ol.steps li{counter-increment:s;padding:0 0 18px 40px;position:relative;font-size:15px;color:var(--ink-soft)}
+ol.steps li::before{
+  content:counter(s);position:absolute;left:0;top:-1px;
+  width:25px;height:25px;border-radius:50%;background:var(--accent-soft);
+  color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:11px;
+  display:flex;align-items:center;justify-content:center;
+}
+ol.steps li b{color:var(--ink)}
+
+code{
+  font-family:'JetBrains Mono',monospace;font-size:12.5px;
+  background:var(--paper-2);padding:2px 6px;border-radius:4px;color:var(--ink);
+}
+
+footer{padding:44px 0 64px;border-top:1px solid var(--line);color:var(--ink-faint);font-size:13px}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Voice Agent Demo &middot; Community Clinic of Maui</div>
+  <h1>Kayla calls patients to <em>confirm their appointments</em></h1>
+  <p class="lede">An outbound voice agent that reminds patients of upcoming visits, handles reschedules and cancellations, answers clinic questions, and hands a structured outcome to the back office.</p>
+  <div class="meta">
+    <span><b>Vapi</b> voice</span>
+    <span><b>n8n</b> orchestration</span>
+    <span><b>Sheets + Gmail</b> back office</span>
+  </div>
+</header>
+
+<div class="panel">
+  <div class="panel-head">
+    <h2>Talk to Kayla</h2>
+    <div class="status" id="status"><span class="dot"></span><span id="statusText">Idle</span></div>
+  </div>
+  <div class="panel-body">
+
+    <details class="creds" id="creds">
+      <summary><span>Vapi credentials</span></summary>
+      <div class="creds-body">
+        <div class="grid">
+          <div class="field">
+            <label>Public key</label>
+            <input id="pubKey" placeholder="public key from Vapi dashboard" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label>Assistant ID</label>
+            <input id="assistantId" placeholder="assistant id" autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+        <p class="hint">Saved in this browser only. Use the <b>public</b> key &mdash; never the private one.</p>
+      </div>
+    </details>
+
+    <div class="grid">
+      <div class="field">
+        <label>Patient name</label>
+        <input id="v_patient_name" value="Maria">
+      </div>
+      <div class="field">
+        <label>Provider</label>
+        <input id="v_provider" value="Dr. Kaimana">
+      </div>
+      <div class="field">
+        <label>Appointment date</label>
+        <input id="v_appt_date" value="Tuesday, March fourth">
+      </div>
+      <div class="field">
+        <label>Appointment time</label>
+        <input id="v_appt_time" value="two fifteen in the afternoon">
+      </div>
+      <div class="field">
+        <label>Location</label>
+        <input id="v_clinic_location" value="the Kahului office">
+      </div>
+      <div class="field">
+        <label>Clinic phone</label>
+        <input id="v_clinic_phone" value="808-871-7772">
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-go" id="startBtn">Start call</button>
+      <button class="btn-stop" id="stopBtn" style="display:none">End call</button>
+      <span class="hint" id="hint">Microphone access required.</span>
+    </div>
+
+    <div class="transcript" id="transcript"></div>
+  </div>
+</div>
+
+<section>
+  <h2 class="sec">How it works</h2>
+  <p class="sec-sub">Three independent pieces. The dialer starts calls, the agent talks, and the post-call workflow does the paperwork.</p>
+
+<div class="flow">GOOGLE SHEET  <i>&mdash; appointments, one row per patient</i>
+     &#9474;
+     &#9474;  <b>WF-1 &middot; DIALER</b>  schedule trigger, hourly
+     &#9474;  finds rows ~24h out, not yet called
+     &#9660;
+POST api.vapi.ai/call  <i>&mdash; name + time injected per call</i>
+     &#9474;
+     &#9660;
+<b>KAYLA</b>  <i>&mdash; the conversation</i>
+     &#9474;
+     &#9474;  <i>mid-call, only if she needs the calendar</i>
+     &#9500;&#9472;&#9472;&#9658; <b>WF-2 &middot; TOOL</b>   check slots / reschedule / cancel
+     &#9474;                    <i>must answer in seconds &mdash; patient is waiting</i>
+     &#9474;
+     &#9474;  <i>when the call ends</i>
+     &#9492;&#9472;&#9472;&#9658; <b>WF-3 &middot; POST-CALL</b>
+              &#9500;&#9472; update the appointment row
+              &#9500;&#9472; append to the call log
+              &#9500;&#9472; email the patient
+              &#9500;&#9472; email the clinic admin  <i>(cancels + escalations)</i>
+              &#9492;&#9472; text the new time       <i>(reschedules only)</i></div>
+
+  <div class="cards">
+    <div class="card">
+      <div class="n">WF-1</div>
+      <h4>Dialer</h4>
+      <p>Wakes hourly, reads the sheet, starts calls for anyone due a reminder. Finishes in seconds and knows nothing about what happens next.</p>
+    </div>
+    <div class="card">
+      <div class="n">WF-2</div>
+      <h4>Appointment tool</h4>
+      <p>Sits idle until Kayla asks it something mid-call. Latency-critical &mdash; the patient is listening to silence while it runs.</p>
+    </div>
+    <div class="card">
+      <div class="n">WF-3</div>
+      <h4>Post-call</h4>
+      <p>Fires once per call, after everyone has hung up. Updates the sheet, sends the emails, logs the recording. Nobody is waiting.</p>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>Why three and not one.</b> Each is triggered independently by Vapi at a moment n8n can't predict. WF-2 may run zero times on a call where the patient simply says yes, or three times on a reschedule. Chaining them would mean confirmed appointments never got an email.
+  </div>
+</section>
+
+<section>
+  <h2 class="sec">What Kayla handles</h2>
+  <p class="sec-sub">Every call ends in exactly one outcome, extracted automatically and passed to the back office.</p>
+
+  <div class="tbl">
+  <table>
+    <thead><tr><th>Outcome</th><th>What happens on the call</th><th>Follow-up</th></tr></thead>
+    <tbody>
+      <tr><td>Confirmed</td><td>Reads back the appointment, covers arrival time and what to bring</td><td>Patient email</td></tr>
+      <tr><td>Rescheduled</td><td>Offers open slots one at a time, reads the new time back</td><td>Email + SMS</td></tr>
+      <tr><td>Cancelled</td><td>Confirms once, offers to rebook, takes a reason gently</td><td>Patient + admin email</td></tr>
+      <tr><td>Callback</td><td>Takes a preferred window and notes it</td><td>Front desk list</td></tr>
+      <tr><td>Voicemail</td><td>Leaves one message with the callback number</td><td>Retry queue</td></tr>
+      <tr><td>Opted out</td><td>Acknowledges and removes from reminders</td><td>Sheet flag</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>Guardrails</h3>
+  <p class="sec-sub" style="margin-bottom:0">No diagnosis, dosage, or symptom advice &mdash; anything clinical goes back to the clinic. Emergencies get redirected to 911 immediately. She never confirms appointment details to anyone other than the patient, never asks for SSN or card numbers, never invents hours or coverage, and answers honestly when asked whether she's an AI.</p>
+</section>
+
+<section>
+  <h2 class="sec">Running the demo</h2>
+
+  <ol class="steps">
+    <li><b>Enter credentials</b> &mdash; public key and assistant ID, once. They persist in the browser.</li>
+    <li><b>Set the persona</b> &mdash; change the patient name and appointment time between runs so each call feels fresh.</li>
+    <li><b>Confirm path</b> &mdash; say yes, ask nothing. Forty seconds. Shows the clean case.</li>
+    <li><b>Reschedule path</b> &mdash; decline the time, take one of her openings, then ask <em>"do you take QUEST?"</em> at the end. Strongest call: she holds the new time, reads it back, then handles an off-script question.</li>
+    <li><b>Cancel path</b> &mdash; cancel with a vague reason and let her offer the rebook.</li>
+    <li><b>Hand over the mic</b> &mdash; unscripted is where it sells.</li>
+  </ol>
+
+  <div class="note warn">
+    <b>Demo build.</b> Kayla speaks as though she's updating a live record, but no backend is connected in this build &mdash; the openings she offers are fixed and nothing is written anywhere. Only call numbers belonging to people who know this is a demo.
+  </div>
+</section>
+
+<footer>
+  Built with Vapi, n8n, Google Sheets and Gmail. See <code>README.md</code> for setup.
+</footer>
+
+</div>
+
+<!-- Optional local overrides. Gitignored; absent on GitHub Pages. -->
+<script src="config.local.js" onerror="void 0"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/@vapi-ai/web@2.3.8/dist/vapi.js"></script>
+<script>
+(function(){
+  var vapi = null, live = false;
+  function $(id){ return document.getElementById(id); }
+
+  var VARS = ['patient_name','provider','appt_date','appt_time','clinic_location','clinic_phone'];
+  var cfg = window.CCM_CONFIG || {};
+
+  function lsGet(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } }
+  function lsSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+
+  $('pubKey').value       = cfg.publicKey  || lsGet('ccm_pk');
+  $('assistantId').value  = cfg.assistantId || lsGet('ccm_aid');
+
+  if(!$('pubKey').value || !$('assistantId').value){
+    $('creds').open = true;
+  } else {
+    $('creds').querySelector('summary span').innerHTML =
+      'Vapi credentials <span class="saved">&mdash; ready</span>';
+  }
+
+  function saveCreds(){
+    lsSet('ccm_pk',  $('pubKey').value.trim());
+    lsSet('ccm_aid', $('assistantId').value.trim());
+  }
+  $('pubKey').addEventListener('change', saveCreds);
+  $('assistantId').addEventListener('change', saveCreds);
+
+  function setStatus(text, cls){
+    $('statusText').textContent = text;
+    $('status').className = 'status' + (cls ? ' ' + cls : '');
+  }
+
+  function say(msg, isErr){
+    $('hint').textContent = msg;
+    $('hint').className = 'hint' + (isErr ? ' err' : '');
+  }
+
+  function addTurn(who, text){
+    var t = $('transcript');
+    t.classList.add('on');
+    var d = document.createElement('div');
+    d.className = 'turn ' + who;
+    var w = document.createElement('div');
+    w.className = 'who';
+    w.textContent = (who === 'agent' ? 'Kayla' : 'You');
+    var s = document.createElement('div');
+    s.className = 'said';
+    s.textContent = text;
+    d.appendChild(w); d.appendChild(s);
+    t.appendChild(d);
+    t.scrollTop = t.scrollHeight;
+  }
+
+  function reset(){
+    live = false;
+    $('startBtn').style.display = '';
+    $('startBtn').disabled = false;
+    $('stopBtn').style.display = 'none';
+    setStatus('Idle','');
+  }
+
+  $('startBtn').addEventListener('click', function(){
+    if(typeof Vapi === 'undefined'){
+      say('Voice SDK failed to load — check your connection and reload.', true);
+      return;
+    }
+
+    var pk  = $('pubKey').value.trim();
+    var aid = $('assistantId').value.trim();
+
+    if(!pk || !aid){
+      $('creds').open = true;
+      say('Public key and assistant ID are both required.', true);
+      return;
+    }
+
+    saveCreds();
+    say('Requesting microphone…');
+    $('transcript').innerHTML = '';
+    $('transcript').classList.remove('on');
+
+    try {
+      if(!vapi){
+        vapi = new Vapi(pk);
+
+        vapi.on('call-start', function(){
+          live = true;
+          setStatus('Live','live');
+          say('Connected. Speak naturally — she listens while you talk.');
+          $('startBtn').style.display = 'none';
+          $('stopBtn').style.display = '';
+        });
+
+        vapi.on('call-end', function(){
+          reset();
+          say('Call ended.');
+        });
+
+        vapi.on('error', function(e){
+          console.error('Vapi error:', e);
+          var msg = (e && (e.errorMsg || e.message)) || 'Call failed';
+          say(msg + ' — check the public key and assistant ID.', true);
+          reset();
+        });
+
+        vapi.on('message', function(m){
+          if(m.type === 'transcript' && m.transcriptType === 'final'){
+            addTurn(m.role === 'assistant' ? 'agent' : 'user', m.transcript);
+          }
+        });
+      }
+
+      setStatus('Connecting','connecting');
+      $('startBtn').disabled = true;
+
+      var vals = {};
+      VARS.forEach(function(k){ vals[k] = $('v_' + k).value; });
+
+      vapi.start(aid, { variableValues: vals });
+
+    } catch(err){
+      console.error(err);
+      say('Could not start the call — see the browser console.', true);
+      reset();
+    }
+  });
+
+  $('stopBtn').addEventListener('click', function(){
+    if(vapi && live){ try { vapi.stop(); } catch(e){} }
+    reset();
+  });
+
+  if(location.protocol === 'file:'){
+    say('Open this over http(s) — browsers block microphone access on file:// URLs.', true);
+  }
+})();
+</script>
+</body>
+</html>
